@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Defender: Cosmic Calculation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a; /* Slate 900 */
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none; /* Prevent zoom on mobile */
+        }
+        canvas {
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .hud-text {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            pointer-events: auto;
+        }
+        .btn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            padding: 15px 40px;
+            color: white;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.5);
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.7);
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+        .hidden {
+            display: none !important;
+        }
+        #input-display {
+            position: absolute;
+            bottom: 10%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 3rem;
+            font-family: 'Courier New', monospace;
+            color: #4ade80; /* Green 400 */
+            text-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+            background: rgba(0,0,0,0.5);
+            padding: 10px 30px;
+            border-radius: 10px;
+            border: 2px solid #4ade80;
+            min-width: 100px;
+            text-align: center;
+            display: none;
+        }
+        /* Mobile keypad styling */
+        #virtual-keypad {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 35%;
+            background: rgba(15, 23, 42, 0.95);
+            display: none; /* Shown on mobile */
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1px;
+            pointer-events: auto;
+            border-top: 2px solid #334155;
+            z-index: 5;
+        }
+        .key {
+            background: #1e293b;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+        }
+        .key:active {
+            background: #334155;
+        }
+        .key-del {
+            background: #7f1d1d;
+        }
+        .key-enter {
+            background: #14532d;
+        }
+
+        @media (max-width: 768px) {
+            #virtual-keypad {
+                display: grid;
+            }
+            #input-display {
+                bottom: 40%; 
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Heads Up Display -->
+    <div id="ui-layer">
+        <div class="flex justify-between w-full">
+            <div class="hud-text text-blue-400">SCORE: <span id="score">0</span></div>
+            <div class="hud-text text-red-400">HEALTH: <span id="health">100</span>%</div>
+        </div>
+        <div class="hud-text text-yellow-400 text-center w-full mt-2">LEVEL: <span id="level">1</span></div>
+    </div>
+
+    <!-- Current Input Display -->
+    <div id="input-display"></div>
+
+    <!-- Virtual Keypad for Mobile -->
+    <div id="virtual-keypad">
+        <div class="key" data-key="1">1</div>
+        <div class="key" data-key="2">2</div>
+        <div class="key" data-key="3">3</div>
+        <div class="key" data-key="4">4</div>
+        <div class="key" data-key="5">5</div>
+        <div class="key" data-key="6">6</div>
+        <div class="key" data-key="7">7</div>
+        <div class="key" data-key="8">8</div>
+        <div class="key" data-key="9">9</div>
+        <div class="key key-del" data-key="Backspace">DEL</div>
+        <div class="key" data-key="0">0</div>
+        <div class="key" data-key="-">-</div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen">
+        <h1 class="text-5xl md:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 mb-4 text-center">MATH DEFENDER</h1>
+        <p class="text-gray-300 mb-8 text-xl text-center max-w-md px-4">Defend the base! Type the answer to the falling equations to destroy the meteors.</p>
+        <button class="btn" id="start-btn">START MISSION</button>
+        <div class="mt-8 text-sm text-gray-500">Keyboard: Type numbers & Enter<br>Mobile: Use on-screen pad</div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="hidden">
+        <h1 class="text-6xl font-bold text-red-500 mb-2">GAME OVER</h1>
+        <p class="text-2xl text-white mb-6">Final Score: <span id="final-score">0</span></p>
+        <button class="btn" id="restart-btn">PLAY AGAIN</button>
+    </div>
+
+    <script>
+        /**
+         * Math Defender
+         * A complete HTML5 Canvas game implementation
+         */
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // UI Elements
+        const scoreEl = document.getElementById('score');
+        const healthEl = document.getElementById('health');
+        const levelEl = document.getElementById('level');
+        const inputDisplay = document.getElementById('input-display');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreEl = document.getElementById('final-score');
+        const virtualKeypad = document.getElementById('virtual-keypad');
+
+        // Game State
+        let state = {
+            isPlaying: false,
+            score: 0,
+            health: 100,
+            level: 1,
+            inputBuffer: '',
+            lastTime: 0,
+            spawnTimer: 0,
+            spawnInterval: 2000, // ms
+            difficultyMultiplier: 1,
+            baseWidth: 0,
+            baseHeight: 0
+        };
+
+        // Entities
+        let meteors = [];
+        let particles = [];
+        let projectiles = [];
+        let stars = [];
+
+        // --- Setup & Resizing ---
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            state.baseWidth = canvas.width;
+            state.baseHeight = canvas.height;
+            initStars();
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function initStars() {
+            stars = [];
+            for(let i=0; i<100; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2,
+                    brightness: Math.random()
+                });
+            }
+        }
+
+        // --- Game Logic ---
+
+        class Meteor {
+            constructor() {
+                this.radius = 35;
+                this.x = Math.random() * (canvas.width - 100) + 50;
+                this.y = -50;
+                
+                // Difficulty scaling
+                const speedBase = 0.5 + (state.level * 0.15);
+                this.speed = speedBase + Math.random() * 0.5;
+                
+                this.problem = this.generateProblem();
+                this.color = this.getMeteorColor();
+                this.rotation = 0;
+                this.rotSpeed = (Math.random() - 0.5) * 0.05;
+            }
+
+            getMeteorColor() {
+                // Determine color based on operation difficulty
+                if (this.problem.type === 'add') return '#f87171'; // Red-ish
+                if (this.problem.type === 'sub') return '#60a5fa'; // Blue-ish
+                if (this.problem.type === 'mul') return '#c084fc'; // Purple
+                return '#fbbf24'; // Yellow
+            }
+
+            generateProblem() {
+                const lvl = state.level;
+                const types = ['add'];
+                if (lvl >= 2) types.push('sub');
+                if (lvl >= 4) types.push('mul');
+                if (lvl >= 7) types.push('div'); // Only for advanced
+
+                const type = types[Math.floor(Math.random() * types.length)];
+                let a, b, answer, text;
+
+                switch (type) {
+                    case 'add':
+                        a = Math.floor(Math.random() * (5 + lvl * 2)) + 1;
+                        b = Math.floor(Math.random() * (5 + lvl * 2)) + 1;
+                        answer = a + b;
+                        text = `${a} + ${b}`;
+                        break;
+                    case 'sub':
+                        a = Math.floor(Math.random() * (10 + lvl * 2)) + 5;
+                        b = Math.floor(Math.random() * a); // Ensure positive result
+                        answer = a - b;
+                        text = `${a} - ${b}`;
+                        break;
+                    case 'mul':
+                        a = Math.floor(Math.random() * (2 + lvl)) + 2;
+                        b = Math.floor(Math.random() * 9) + 2;
+                        answer = a * b;
+                        text = `${a} × ${b}`;
+                        break;
+                    case 'div':
+                        b = Math.floor(Math.random() * 8) + 2;
+                        answer = Math.floor(Math.random() * 9) + 2;
+                        a = b * answer;
+                        text = `${a} / ${b}`;
+                        break;
+                }
+                
+                // Ensure the answer is unique among current meteors to prevent conflict
+                // If collision, just regenerate (simple retry)
+                const existingAnswers = meteors.map(m => m.problem.answer);
+                if (existingAnswers.includes(answer)) {
+                    // Slight tweak to make it unique or just fallback to simple addition
+                    return { answer: answer + 1, text: `${answer+1}`, type: 'add' }; 
+                }
+
+                return { answer, text, type };
+            }
+
+            update() {
+                this.y += this.speed;
+                this.rotation += this.rotSpeed;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+
+                // Draw Meteor Body
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Draw Cracks/Details (Procedural)
+                ctx.beginPath();
+                ctx.moveTo(-10, -10);
+                ctx.lineTo(5, 5);
+                ctx.lineTo(15, -5);
+                ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+                ctx.stroke();
+
+                ctx.restore();
+
+                // Draw Text (fixed rotation so it's readable)
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 24px Courier New';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                // Add text outline
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = 'black';
+                ctx.strokeText(this.problem.text, this.x, this.y);
+                ctx.fillText(this.problem.text, this.x, this.y);
+            }
+        }
+
+        class Projectile {
+            constructor(targetX, targetY) {
+                this.x = canvas.width / 2;
+                this.y = canvas.height - 50;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.speed = 15;
+                this.active = true;
+                
+                const angle = Math.atan2(targetY - this.y, targetX - this.x);
+                this.vx = Math.cos(angle) * this.speed;
+                this.vy = Math.sin(angle) * this.speed;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Simple collision with target point approximation
+                const dist = Math.hypot(this.x - this.targetX, this.y - this.targetY);
+                if (dist < 20 || this.y < 0) {
+                    this.active = false;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 5, 0, Math.PI*2);
+                ctx.fillStyle = '#4ade80';
+                ctx.fill();
+                
+                // Trail
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x - this.vx * 3, this.y - this.vy * 3);
+                ctx.strokeStyle = 'rgba(74, 222, 128, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 3 + 1;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.02 + 0.02;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+            }
+
+            draw() {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 3, 0, Math.PI*2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        // --- Core Functions ---
+
+        function startGame() {
+            state.score = 0;
+            state.health = 100;
+            state.level = 1;
+            state.inputBuffer = '';
+            state.isPlaying = true;
+            state.difficultyMultiplier = 1;
+            meteors = [];
+            particles = [];
+            projectiles = [];
+            
+            updateHUD();
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            inputDisplay.style.display = 'block';
+            inputDisplay.innerText = '_';
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function createExplosion(x, y, color) {
+            for(let i=0; i<15; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        function checkAnswer() {
+            const val = parseInt(state.inputBuffer);
+            if (isNaN(val)) return;
+
+            const matchIndex = meteors.findIndex(m => m.problem.answer === val);
+
+            if (matchIndex !== -1) {
+                // Correct Answer!
+                const target = meteors[matchIndex];
+                projectiles.push(new Projectile(target.x, target.y));
+                createExplosion(target.x, target.y, target.color);
+                
+                // Remove meteor
+                meteors.splice(matchIndex, 1);
+                
+                // Update score
+                state.score += 10 * state.level;
+                
+                // Level up every 1000 points
+                if (Math.floor(state.score / 500) + 1 > state.level) {
+                    state.level++;
+                    // Increase difficulty: spawn faster
+                    state.spawnInterval = Math.max(500, 2000 - (state.level * 200));
+                    
+                    // Visual feedback for level up
+                    createExplosion(canvas.width/2, canvas.height/2, '#ffffff');
+                }
+
+                state.inputBuffer = '';
+            } else {
+                // Wrong answer logic (optional: penalty? shake?)
+                // For now, we just don't clear. User can keep typing or backspace.
+                // However, to prevent "jamming", if length is > 3, we auto clear
+                if (state.inputBuffer.length > 3) {
+                    state.inputBuffer = '';
+                    // Shake effect
+                    inputDisplay.style.transform = "translateX(-50%) rotate(5deg)";
+                    setTimeout(() => inputDisplay.style.transform = "translateX(-50%) rotate(0deg)", 100);
+                }
+            }
+            updateHUD();
+        }
+
+        function takeDamage() {
+            state.health -= 10;
+            // Red flash
+            const flash = document.createElement('div');
+            flash.style.position = 'absolute';
+            flash.style.top = '0';
+            flash.style.left = '0';
+            flash.style.width = '100%';
+            flash.style.height = '100%';
+            flash.style.background = 'rgba(255,0,0,0.3)';
+            flash.style.pointerEvents = 'none';
+            document.body.appendChild(flash);
+            setTimeout(() => flash.remove(), 100);
+
+            if (state.health <= 0) {
+                gameOver();
+            }
+            updateHUD();
+        }
+
+        function gameOver() {
+            state.isPlaying = false;
+            finalScoreEl.innerText = state.score;
+            gameOverScreen.classList.remove('hidden');
+            inputDisplay.style.display = 'none';
+        }
+
+        function updateHUD() {
+            scoreEl.innerText = state.score;
+            healthEl.innerText = state.health;
+            levelEl.innerText = state.level;
+            
+            // Update input display
+            inputDisplay.innerText = state.inputBuffer === '' ? '_' : state.inputBuffer;
+        }
+
+        // --- Input Handling ---
+
+        function handleInput(key) {
+            if (!state.isPlaying) return;
+
+            if (key === 'Backspace') {
+                state.inputBuffer = state.inputBuffer.slice(0, -1);
+            } else if (key === '-' || (key >= '0' && key <= '9')) {
+                state.inputBuffer += key;
+            }
+
+            // Auto-check on every keystroke for fast gameplay
+            checkAnswer();
+            updateHUD();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            // Prevent default behavior for backspace (nav back) usually not issue in modern browsers but good practice
+            if(e.key === "Backspace") handleInput("Backspace");
+            else if(e.key.length === 1 && (e.key === '-' || (e.key >= '0' && e.key <= '9'))) {
+                handleInput(e.key);
+            }
+        });
+
+        // Virtual Keypad Listeners
+        virtualKeypad.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // prevent zoom
+            if (e.target.classList.contains('key')) {
+                const key = e.target.getAttribute('data-key');
+                handleInput(key);
+                
+                // Visual feedback
+                e.target.style.background = '#334155';
+                setTimeout(() => e.target.style.background = '', 100);
+            }
+        });
+        
+        // Mouse click support for keypad (for desktop testing)
+        virtualKeypad.addEventListener('click', (e) => {
+            if (e.target.classList.contains('key')) {
+                const key = e.target.getAttribute('data-key');
+                handleInput(key);
+            }
+        });
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+
+        // --- Main Loop ---
+
+        function gameLoop(timestamp) {
+            if (!state.isPlaying) return;
+
+            const dt = timestamp - state.lastTime;
+            state.lastTime = timestamp;
+
+            // Clear Canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Stars (Background)
+            ctx.fillStyle = '#ffffff';
+            stars.forEach(star => {
+                ctx.globalAlpha = star.brightness;
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI*2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Spawn Meteors
+            if (timestamp - state.spawnTimer > state.spawnInterval) {
+                meteors.push(new Meteor());
+                state.spawnTimer = timestamp;
+            }
+
+            // Update & Draw Meteors
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                let m = meteors[i];
+                m.update();
+                m.draw();
+
+                // Collision with bottom
+                if (m.y > canvas.height - 50) { // Hit base area
+                    takeDamage();
+                    createExplosion(m.x, canvas.height - 20, '#ef4444');
+                    meteors.splice(i, 1);
+                }
+            }
+
+            // Update & Draw Projectiles
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                let p = projectiles[i];
+                p.update();
+                p.draw();
+                if (!p.active) projectiles.splice(i, 1);
+            }
+
+            // Update & Draw Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.update();
+                p.draw();
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // Draw Base Cannon
+            ctx.fillStyle = '#3b82f6';
+            ctx.fillRect((canvas.width/2) - 20, canvas.height - 40, 40, 40);
+            ctx.beginPath();
+            ctx.arc(canvas.width/2, canvas.height - 40, 30, Math.PI, 0);
+            ctx.fill();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+    </script>
+</body>
+</html>
